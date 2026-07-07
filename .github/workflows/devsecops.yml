@@ -1,0 +1,60 @@
+name: DevSecOps IaC Pipeline
+
+on:
+  push:
+    branches:
+      - master
+      - main
+  pull_request:
+
+jobs:
+  terraform-security:
+    name: Terraform & Security Analysis
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: terraform/aws
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.12.2
+
+      - name: Terraform format check
+        run: terraform fmt -check -recursive
+
+      - name: Terraform init
+        run: terraform init
+
+      - name: Terraform validate
+        run: terraform validate
+
+      - name: Create reports directory
+        run: mkdir -p ../../reports
+
+      - name: Run Checkov scan
+        run: |
+          pip install checkov
+          checkov -d . \
+            -o cli \
+            -o json \
+            -o sarif \
+            --soft-fail \
+            --output-file-path console,../../reports/checkov-results.json,../../reports/checkov-results.sarif
+
+      - name: Run Gitleaks scan
+        uses: gitleaks/gitleaks-action@v2
+        continue-on-error: true
+        env:
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: false
+
+      - name: Upload security reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-reports
+          path: reports/
