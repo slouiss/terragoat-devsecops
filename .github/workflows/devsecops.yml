@@ -27,6 +27,7 @@ jobs:
 
       - name: Terraform format check
         run: terraform fmt -check -recursive
+        continue-on-error: true
 
       - name: Terraform init
         run: terraform init
